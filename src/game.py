@@ -2,20 +2,28 @@
 DEFENSA DE BASE - MUNDO ABIERTO
 ================================
 Controlas a un soldado que se mueve libremente por un mapa grande
-para proteger VARIAS BASES/POBLADOS propios de las bases enemigas
-repartidas por el mapa.
+para proteger VARIOS POBLADOS PROPIOS de las bases enemigas repartidas
+por el mapa.
 
-El poblado principal esta organizado en 4 sectores alrededor del
-cuartel:
-  - Sector Civil (Norte): construir mas CASAS
-  - Sector Comercial (Este): construir TIENDAS (generan oro solas)
-  - Sector Trabajo (Oeste): construir TALLERES (reducen los costos
-    de construccion de todo el poblado)
-  - Sector Militar (Sur / libre): TORRES y MUROS, se pueden construir
-    en cualquier punto cerca de cualquiera de tus bases
+Cada poblado se organiza en 4 SECTORES alrededor de su centro:
+  - MILITAR   (arriba):    torres de defensa
+  - COMERCIAL (derecha):   mercados (generan oro pasivo)
+  - CIVIL     (abajo):     casas (mas vida total del poblado)
+  - TRABAJO   (izquierda): talleres (generan oro pasivo)
+Los muros no pertenecen a ningun sector: se pueden levantar en
+cualquier punto alrededor de un poblado, formando un perimetro.
 
-Ademas hay una BASE SECUNDARIA en otra parte del mapa que tambien hay
-que defender.
+Caracteristicas:
+  - 4 tipos de enemigos: normal, rapido, tanque y a distancia.
+  - Varias bases enemigas que generan tropas sin parar; se pueden
+    destruir a tiros o con soldados para debilitar al enemigo.
+  - Dos poblados propios desde el inicio (uno principal y un puesto
+    avanzado), cada uno con sus propios sectores para expandirse.
+  - Construccion de mas casas, mercados, talleres, torres y muros.
+  - Cuartel: entrena soldados aliados (normal / rapido / tanque).
+    La partida arranca con un anillo de muros y 10 soldados normales.
+  - Panel de gestion del poblado (tecla P).
+  - Menu de inicio.
 
 Controles:
   - W A S D o FLECHAS: mover al personaje
@@ -23,12 +31,12 @@ Controles:
   - CLIC IZQUIERDO o ESPACIO: disparar
   - E: reparar / reconstruir la estructura mas cercana
   - U: mejorar la casa mas cercana (mas vida maxima)
-  - T: modo construccion de TORRE (sector militar, libre)
-  - G: modo construccion de MURO (sector militar, libre)
-  - C: modo construccion de CASA (sector civil, norte)
-  - V: modo construccion de TIENDA (sector comercial, este)
-  - F: modo construccion de TALLER (sector trabajo, oeste)
-  - 1 / 2 / 3: entrenar soldado normal / rapido / tanque (cerca del cuartel)
+  - T: construir TORRE (sector Militar)
+  - G: construir MURO (sin sector, en cualquier lado del poblado)
+  - C: construir CASA (sector Civil)
+  - M: construir MERCADO (sector Comercial, da oro pasivo)
+  - K: construir TALLER (sector Trabajo, da oro pasivo)
+  - 1 / 2 / 3: entrenar soldado normal / rapido / tanque (en un cuartel)
   - P: panel de gestion del poblado
   - R: reiniciar cuando termine la partida
   - ESC: salir
@@ -92,6 +100,28 @@ def dist(x1, y1, x2, y2):
     return math.hypot(x2 - x1, y2 - y1)
 
 
+def obtener_sector(dx, dy):
+    """Devuelve el sector (Militar/Comercial/Civil/Trabajo) segun el
+    angulo del punto respecto al centro de un poblado."""
+    angulo = math.degrees(math.atan2(dy, dx))
+    if -135 <= angulo < -45:
+        return "Militar"
+    elif -45 <= angulo < 45:
+        return "Comercial"
+    elif 45 <= angulo < 135:
+        return "Civil"
+    else:
+        return "Trabajo"
+
+
+SECTOR_COLOR = {"Militar": (230, 110, 110), "Comercial": ORO_COLOR,
+                "Civil": VERDE, "Trabajo": NARANJA}
+SECTOR_REQUERIDO = {"torre": "Militar", "casa": "Civil",
+                     "mercado": "Comercial", "taller": "Trabajo"}
+NOMBRES_CONSTRUCCION = {"torre": "Torre", "muro": "Muro", "casa": "Casa",
+                         "mercado": "Mercado", "taller": "Taller"}
+
+
 # ----------------------------------------------------------------------
 # CAMARA
 # ----------------------------------------------------------------------
@@ -125,7 +155,7 @@ class Jugador:
         self.cooldown = 0
         self.cooldown_max = 12
         self.invulnerable = 0
-        self.oro = 100
+        self.oro = 90
 
     def mover(self, dx, dy):
         largo = math.hypot(dx, dy)
@@ -253,7 +283,7 @@ class Estructura:
 
 
 # ----------------------------------------------------------------------
-# EDIFICIO (casa, mejorable)
+# EDIFICIO (casa, mejorable) - sector Civil
 # ----------------------------------------------------------------------
 class Edificio(Estructura):
     def __init__(self, x, y, ancho, alto, nombre="Casa"):
@@ -314,7 +344,7 @@ class Edificio(Estructura):
 
 
 # ----------------------------------------------------------------------
-# TORRE DE DEFENSA
+# TORRE DE DEFENSA - sector Militar
 # ----------------------------------------------------------------------
 class Torre(Estructura):
     def __init__(self, x, y):
@@ -370,7 +400,7 @@ class Torre(Estructura):
 
 
 # ----------------------------------------------------------------------
-# MURO DE DEFENSA
+# MURO DE DEFENSA (sin sector)
 # ----------------------------------------------------------------------
 class Muro(Estructura):
     def __init__(self, x, y):
@@ -402,7 +432,7 @@ class Muro(Estructura):
 
 
 # ----------------------------------------------------------------------
-# CUARTEL (sector militar - entrena soldados)
+# CUARTEL (entrena soldados) - sector Militar
 # ----------------------------------------------------------------------
 class Cuartel(Estructura):
     def __init__(self, x, y):
@@ -441,14 +471,13 @@ class Cuartel(Estructura):
 
 
 # ----------------------------------------------------------------------
-# TIENDA (sector comercial - genera oro solo)
+# MERCADO (da oro pasivo) - sector Comercial
 # ----------------------------------------------------------------------
-class Tienda(Estructura):
+class Mercado(Estructura):
+    INGRESO_POR_SEGUNDO = 2
+
     def __init__(self, x, y):
-        super().__init__(x, y, 70, 55, 90, "Tienda")
-        self.temporizador = 0
-        self.intervalo = 180
-        self.produccion = 2
+        super().__init__(x, y, 70, 55, 100, "Mercado")
 
     def dibujar(self, superficie, camara):
         sx, sy = camara.aplicar(self.rect.x, self.rect.y)
@@ -458,19 +487,16 @@ class Tienda(Estructura):
             return
         if self.destruido:
             pygame.draw.rect(superficie, MARRON_OSC, rect_pantalla, border_radius=3)
-            pygame.draw.line(superficie, NEGRO, rect_pantalla.topleft, rect_pantalla.bottomright, 3)
-            pygame.draw.line(superficie, NEGRO, rect_pantalla.topright, rect_pantalla.bottomleft, 3)
+            pygame.draw.line(superficie, NEGRO, rect_pantalla.topleft, rect_pantalla.bottomright, 2)
             return
-        pygame.draw.rect(superficie, (200, 170, 90), rect_pantalla, border_radius=3)
-        pygame.draw.rect(superficie, MARRON_OSC, rect_pantalla, width=2, border_radius=3)
-        toldo = pygame.Rect(rect_pantalla.left - 4, rect_pantalla.top - 14, self.ancho + 8, 16)
-        franja = max(1, toldo.width // 5)
-        for i in range(5):
-            color_franja = ROJO if i % 2 == 0 else BLANCO
-            pygame.draw.rect(superficie, color_franja, (toldo.left + i * franja, toldo.top, franja, toldo.height))
+        pygame.draw.rect(superficie, (200, 190, 150), rect_pantalla, border_radius=3)
+        pygame.draw.rect(superficie, (120, 100, 60), rect_pantalla, width=2, border_radius=3)
+        toldo = pygame.Rect(rect_pantalla.left - 4, rect_pantalla.top - 12, self.ancho + 8, 14)
+        franja = 4
+        for i, x_ in enumerate(range(toldo.left, toldo.right, franja)):
+            color_f = ORO_COLOR if i % 2 == 0 else BLANCO
+            pygame.draw.rect(superficie, color_f, (x_, toldo.top, franja, toldo.height))
         pygame.draw.rect(superficie, NEGRO, toldo, 1)
-        pygame.draw.circle(superficie, ORO_COLOR, rect_pantalla.center, 9)
-        pygame.draw.circle(superficie, (150, 110, 10), rect_pantalla.center, 9, 1)
 
         barra_ancho = self.ancho
         barra_x = rect_pantalla.left
@@ -482,11 +508,13 @@ class Tienda(Estructura):
 
 
 # ----------------------------------------------------------------------
-# TALLER (sector trabajo - reduce costos de construccion)
+# TALLER (da oro pasivo) - sector Trabajo
 # ----------------------------------------------------------------------
 class Taller(Estructura):
+    INGRESO_POR_SEGUNDO = 1
+
     def __init__(self, x, y):
-        super().__init__(x, y, 70, 55, 110, "Taller")
+        super().__init__(x, y, 70, 55, 100, "Taller")
 
     def dibujar(self, superficie, camara):
         sx, sy = camara.aplicar(self.rect.x, self.rect.y)
@@ -496,20 +524,19 @@ class Taller(Estructura):
             return
         if self.destruido:
             pygame.draw.rect(superficie, MARRON_OSC, rect_pantalla, border_radius=3)
-            pygame.draw.line(superficie, NEGRO, rect_pantalla.topleft, rect_pantalla.bottomright, 3)
-            pygame.draw.line(superficie, NEGRO, rect_pantalla.topright, rect_pantalla.bottomleft, 3)
+            pygame.draw.line(superficie, NEGRO, rect_pantalla.topleft, rect_pantalla.bottomright, 2)
             return
         pygame.draw.rect(superficie, (110, 110, 120), rect_pantalla, border_radius=3)
-        pygame.draw.rect(superficie, GRIS_OSCURO, rect_pantalla, width=2, border_radius=3)
-        chimenea = pygame.Rect(rect_pantalla.right - 18, rect_pantalla.top - 28, 12, 28)
-        pygame.draw.rect(superficie, (80, 80, 85), chimenea)
-        centro = rect_pantalla.center
-        pygame.draw.circle(superficie, (200, 190, 60), centro, 12, 3)
-        pygame.draw.circle(superficie, (200, 190, 60), centro, 4)
+        pygame.draw.rect(superficie, (60, 60, 70), rect_pantalla, width=2, border_radius=3)
+        techo = pygame.Rect(rect_pantalla.left - 4, rect_pantalla.top - 12, self.ancho + 8, 14)
+        pygame.draw.rect(superficie, NARANJA, techo)
+        pygame.draw.rect(superficie, NEGRO, techo, 1)
+        chimenea = pygame.Rect(rect_pantalla.right - 16, rect_pantalla.top - 28, 8, 18)
+        pygame.draw.rect(superficie, (80, 80, 80), chimenea)
 
         barra_ancho = self.ancho
         barra_x = rect_pantalla.left
-        barra_y = rect_pantalla.top - 34
+        barra_y = rect_pantalla.top - 26
         proporcion = self.vida / self.vida_max
         color_vida = VERDE if proporcion > 0.5 else (NARANJA if proporcion > 0.25 else ROJO)
         pygame.draw.rect(superficie, (40, 40, 40), (barra_x, barra_y, barra_ancho, 5))
@@ -659,7 +686,7 @@ class Enemigo:
 
 
 # ----------------------------------------------------------------------
-# SOLDADO (tropa aliada entrenada en el cuartel)
+# SOLDADO (tropa aliada entrenada en un cuartel)
 # ----------------------------------------------------------------------
 ESTADISTICAS_SOLDADO = {
     "normal": dict(radio=14, vida=40, hits=1, dano_base=8, cooldown=45, vel=1.7, color=AZUL, costo=50),
@@ -779,11 +806,11 @@ def generar_decoracion(zonas_prohibidas, circulos_prohibidos=None):
     circulos_prohibidos = circulos_prohibidos or []
     decoracion = []
     intentos = 0
-    while len(decoracion) < 170 and intentos < 3000:
+    while len(decoracion) < 160 and intentos < 3000:
         intentos += 1
         x = random.uniform(30, MUNDO_ANCHO - 30)
         y = random.uniform(30, MUNDO_ALTO - 30)
-        if any(z.collidepoint(x, y) for z in zonas_prohibidas):
+        if any(zona.collidepoint(x, y) for zona in zonas_prohibidas):
             continue
         if any(dist(x, y, cx, cy) < r for cx, cy, r in circulos_prohibidos):
             continue
@@ -812,7 +839,7 @@ class Juego:
     def __init__(self):
         self.reiniciar()
 
-    def crear_poblado(self):
+    def crear_poblado_principal(self):
         cx, cy = MUNDO_ANCHO / 2, MUNDO_ALTO / 2
         posiciones = [
             (cx - 160, cy - 100, 90, 70),
@@ -821,73 +848,75 @@ class Juego:
             (cx + 160, cy + 110, 90, 70),
             (cx, cy, 130, 100),
         ]
-        edificios = [Edificio(x, y, a, h, "Casa Principal" if a == 130 else "Casa")
-                     for x, y, a, h in posiciones]
-        return edificios, (cx, cy)
+        casas = [Edificio(x, y, a, h, "Casa Principal" if a == 130 else "Casa")
+                 for x, y, a, h in posiciones]
+        cuartel = Cuartel(cx, cy + 190)
+        return casas, cuartel, (cx, cy), "Poblado Principal"
 
-    def crear_base_secundaria(self):
-        bx, by = MUNDO_ANCHO * 0.72, MUNDO_ALTO * 0.28
+    def crear_puesto_avanzado(self, cx, cy):
         casas = [
-            Edificio(bx - 70, by, 80, 60, "Casa (Base 2)"),
-            Edificio(bx + 70, by, 80, 60, "Casa (Base 2)"),
-            Edificio(bx, by + 85, 95, 70, "Casa Principal (Base 2)"),
+            Edificio(cx - 70, cy + 120, 80, 60, "Casa"),
+            Edificio(cx + 70, cy + 120, 80, 60, "Casa"),
         ]
-        return casas, (bx, by)
+        cuartel = Cuartel(cx, cy - 150)
+        return casas, cuartel, (cx, cy), "Puesto Avanzado"
 
     def crear_bases_enemigas(self):
         posiciones = [
+            # esquinas
             (260, 260),
             (MUNDO_ANCHO - 260, 260),
             (260, MUNDO_ALTO - 260),
             (MUNDO_ANCHO - 260, MUNDO_ALTO - 260),
+            # puntos medios de cada borde
+            (MUNDO_ANCHO / 2, 200),
+            (MUNDO_ANCHO / 2, MUNDO_ALTO - 200),
+            (200, MUNDO_ALTO / 2),
+            (MUNDO_ANCHO - 200, MUNDO_ALTO / 2 + 100),
         ]
         return [BaseEnemiga(x, y) for x, y in posiciones]
 
     def reiniciar(self):
         self.camara = Camara()
 
-        edificios_principales, self.centro_poblado = self.crear_poblado()
-        edificios_base2, self.centro_base_secundaria = self.crear_base_secundaria()
-        self.edificios = edificios_principales + edificios_base2
-        self.centros_defendibles = [self.centro_poblado, self.centro_base_secundaria]
+        casas1, cuartel1, centro1, nombre1 = self.crear_poblado_principal()
+        casas2, cuartel2, centro2, nombre2 = self.crear_puesto_avanzado(1900, 700)
+        self.edificios = casas1 + casas2
+        self.cuarteles = [cuartel1, cuartel2]
+        self.poblados = [
+            {"centro": centro1, "nombre": nombre1},
+            {"centro": centro2, "nombre": nombre2},
+        ]
 
-        cx, cy = self.centro_poblado
-        self.cuarteles = [Cuartel(cx, cy + 190)]
         self.torres = []
-        self.tiendas = []
+        self.mercados = []
         self.talleres = []
         self.bases_enemigas = self.crear_bases_enemigas()
-        self.jugador = Jugador(cx, cy - 220)
+        self.jugador = Jugador(centro1[0], centro1[1] - 220)
         self.max_soldados = 18
 
-        # Muros iniciales: anillo alrededor del poblado principal y otro
-        # mas chico alrededor de la base secundaria
+        # Muros iniciales: un anillo de defensa alrededor del poblado principal
         self.muros = []
-        for i in range(16):
-            angulo = 2 * math.pi * i / 16
-            mx_ = cx + math.cos(angulo) * 300
-            my_ = cy + math.sin(angulo) * 300
-            self.muros.append(Muro(mx_, my_))
-        bx, by = self.centro_base_secundaria
-        for i in range(8):
-            angulo = 2 * math.pi * i / 8
-            mx_ = bx + math.cos(angulo) * 140
-            my_ = by + math.sin(angulo) * 140
+        radio_muro = 300
+        num_muros_iniciales = 16
+        for i in range(num_muros_iniciales):
+            angulo = 2 * math.pi * i / num_muros_iniciales
+            mx_ = centro1[0] + math.cos(angulo) * radio_muro
+            my_ = centro1[1] + math.sin(angulo) * radio_muro
             self.muros.append(Muro(mx_, my_))
 
-        # Tropas iniciales: 10 soldados normales ya entrenados en el cuartel
+        # Tropas iniciales: 10 soldados normales ya entrenados en el cuartel principal
         self.soldados = []
-        cuartel = self.cuarteles[0]
         for i in range(10):
             angulo = 2 * math.pi * i / 10
-            ox = cuartel.x + math.cos(angulo) * 55
-            oy = cuartel.y + math.sin(angulo) * 55
-            self.soldados.append(Soldado(ox, oy, "normal", (cuartel.x, cuartel.y)))
+            ox = cuartel1.x + math.cos(angulo) * 55
+            oy = cuartel1.y + math.sin(angulo) * 55
+            self.soldados.append(Soldado(ox, oy, "normal", (cuartel1.x, cuartel1.y)))
 
-        zona_poblado = pygame.Rect(int(cx - 340), int(cy - 340), 680, 680)
-        zona_base2 = pygame.Rect(int(bx - 170), int(by - 170), 340, 340)
+        zona1 = pygame.Rect(int(centro1[0] - 340), int(centro1[1] - 340), 680, 680)
+        zona2 = pygame.Rect(int(centro2[0] - 220), int(centro2[1] - 220), 440, 440)
         circulos = [(b.x, b.y, 120) for b in self.bases_enemigas]
-        self.decoracion = generar_decoracion([zona_poblado, zona_base2], circulos)
+        self.decoracion = generar_decoracion([zona1, zona2], circulos)
 
         self.proyectiles = []
         self.enemigos = []
@@ -897,6 +926,7 @@ class Juego:
         self.oleada = 1
         self.tiempo_juego = 0
         self.intervalo_oleada = 45 * FPS
+        self.ingreso_pasivo = 0
         self.game_over = False
         self.victoria = False
         self.victoria_oleada_timer = 90
@@ -914,8 +944,7 @@ class Juego:
         return all(e.destruido for e in self.edificios)
 
     def estructuras_defendibles(self):
-        return (self.edificios + self.torres + self.muros + self.cuarteles +
-                self.tiendas + self.talleres)
+        return self.edificios + self.torres + self.muros + self.cuarteles + self.mercados + self.talleres
 
     def estructuras_activas(self):
         return [e for e in self.estructuras_defendibles() if not e.destruido]
@@ -941,69 +970,57 @@ class Juego:
                       if not c.destruido and dist(self.jugador.x, self.jugador.y, c.x, c.y) < 110]
         return candidatos[0] if candidatos else None
 
-    def descuento_trabajo(self):
-        talleres_activos = sum(1 for t in self.talleres if not t.destruido)
-        return min(0.5, talleres_activos * 0.05)
+    def poblado_mas_cercano(self, x, y):
+        return min(self.poblados, key=lambda p: dist(x, y, p["centro"][0], p["centro"][1]))
 
     def costo_torre(self):
-        return math.ceil((80 + 35 * len(self.torres)) * (1 - self.descuento_trabajo()))
+        return 80 + 35 * len(self.torres)
 
     def costo_muro(self):
-        return math.ceil((30 + 10 * len(self.muros)) * (1 - self.descuento_trabajo()))
+        return 30 + 10 * len(self.muros)
 
     def costo_casa(self):
-        return math.ceil((150 + 25 * len(self.edificios)) * (1 - self.descuento_trabajo()))
+        return 80 + 18 * len(self.edificios)
 
-    def costo_tienda(self):
-        return math.ceil((90 + 30 * len(self.tiendas)) * (1 - self.descuento_trabajo()))
+    def costo_mercado(self):
+        return 110 + 30 * len(self.mercados)
 
     def costo_taller(self):
-        return math.ceil((110 + 35 * len(self.talleres)) * (1 - self.descuento_trabajo()))
+        return 90 + 25 * len(self.talleres)
 
-    def costo_para(self, tipo):
+    def costo_por_tipo(self, tipo):
         return {
             "torre": self.costo_torre(),
             "muro": self.costo_muro(),
             "casa": self.costo_casa(),
-            "tienda": self.costo_tienda(),
+            "mercado": self.costo_mercado(),
             "taller": self.costo_taller(),
         }[tipo]
 
-    def dentro_de_zona_construible(self, x, y):
-        return any(dist(x, y, cx, cy) <= self.radio_construccion for cx, cy in self.centros_defendibles)
-
     def validar_colocacion_construccion(self, tipo, x, y):
-        if tipo in ("torre", "muro"):
-            if not self.dentro_de_zona_construible(x, y):
-                return False, "Muy lejos de cualquiera de tus bases"
-            min_dist = 75 if tipo == "torre" else 35
-        else:
-            cx, cy = self.centro_poblado
-            r = dist(x, y, cx, cy)
-            if r < 340 or r > self.radio_construccion:
-                return False, "Fuera de la zona de expansion del poblado principal"
-            angulo = math.degrees(math.atan2(y - cy, x - cx))
-            if tipo == "casa":
-                en_sector = -135 <= angulo <= -45
-                nombre_sector = "Civil (Norte)"
-            elif tipo == "tienda":
-                en_sector = -45 < angulo < 45
-                nombre_sector = "Comercial (Este)"
-            else:  # taller
-                en_sector = angulo > 135 or angulo < -135
-                nombre_sector = "Trabajo (Oeste)"
-            if not en_sector:
-                return False, f"Debe construirse en el sector {nombre_sector}"
-            min_dist = 70
-
+        centro = self.poblado_mas_cercano(x, y)["centro"]
+        if dist(x, y, centro[0], centro[1]) > self.radio_construccion:
+            return False, "Muy lejos de un poblado"
+        sector_necesario = SECTOR_REQUERIDO.get(tipo)
+        if sector_necesario is not None:
+            sector_actual = obtener_sector(x - centro[0], y - centro[1])
+            if sector_actual != sector_necesario:
+                return False, f"Eso va en el sector {sector_necesario}"
+        min_dist = {"torre": 75, "muro": 35, "casa": 70, "mercado": 65, "taller": 65}[tipo]
         for e in self.estructuras_defendibles():
             if dist(x, y, e.x, e.y) < min_dist:
                 return False, "Muy cerca de otra estructura"
-
-        costo = self.costo_para(tipo)
+        costo = self.costo_por_tipo(tipo)
         if self.jugador.oro < costo:
             return False, "Oro insuficiente"
         return True, ""
+
+    def alternar_modo_construccion(self, tipo):
+        if self.modo_construccion and self.tipo_construccion == tipo:
+            self.modo_construccion = False
+        else:
+            self.modo_construccion = True
+            self.tipo_construccion = tipo
 
     def tipos_disponibles(self):
         pool = ["normal"]
@@ -1027,15 +1044,8 @@ class Juego:
         self.mensaje_accion = texto
         self.mensaje_accion_timer = 90
 
-    def _alternar_modo(self, tipo):
-        if self.modo_construccion and self.tipo_construccion == tipo:
-            self.modo_construccion = False
-        else:
-            self.modo_construccion = True
-            self.tipo_construccion = tipo
-
     def actualizar(self, teclas, mouse_click, tecla_e, tecla_u, tecla_t, tecla_g,
-                    tecla_c, tecla_v, tecla_f, tecla_1, tecla_2, tecla_3, tecla_p):
+                    tecla_c, tecla_m, tecla_k, tecla_1, tecla_2, tecla_3, tecla_p):
         if self.game_over:
             return
 
@@ -1059,38 +1069,34 @@ class Juego:
             self.panel_gestion = not self.panel_gestion
 
         if tecla_t:
-            self._alternar_modo("torre")
+            self.alternar_modo_construccion("torre")
         if tecla_g:
-            self._alternar_modo("muro")
+            self.alternar_modo_construccion("muro")
         if tecla_c:
-            self._alternar_modo("casa")
-        if tecla_v:
-            self._alternar_modo("tienda")
-        if tecla_f:
-            self._alternar_modo("taller")
+            self.alternar_modo_construccion("casa")
+        if tecla_m:
+            self.alternar_modo_construccion("mercado")
+        if tecla_k:
+            self.alternar_modo_construccion("taller")
 
         if self.modo_construccion:
             if mouse_click:
                 valido, motivo = self.validar_colocacion_construccion(self.tipo_construccion, mundo_mx, mundo_my)
                 if valido:
-                    costo = self.costo_para(self.tipo_construccion)
+                    costo = self.costo_por_tipo(self.tipo_construccion)
                     self.jugador.oro -= costo
                     if self.tipo_construccion == "torre":
                         self.torres.append(Torre(mundo_mx, mundo_my))
-                        nombre = "Torre"
                     elif self.tipo_construccion == "muro":
                         self.muros.append(Muro(mundo_mx, mundo_my))
-                        nombre = "Muro"
                     elif self.tipo_construccion == "casa":
                         self.edificios.append(Edificio(mundo_mx, mundo_my, 80, 60, "Casa"))
-                        nombre = "Casa"
-                    elif self.tipo_construccion == "tienda":
-                        self.tiendas.append(Tienda(mundo_mx, mundo_my))
-                        nombre = "Tienda"
-                    else:
+                    elif self.tipo_construccion == "mercado":
+                        self.mercados.append(Mercado(mundo_mx, mundo_my))
+                    elif self.tipo_construccion == "taller":
                         self.talleres.append(Taller(mundo_mx, mundo_my))
-                        nombre = "Taller"
-                    self.mostrar_mensaje(f"{nombre} construida (-{costo} oro)")
+                    nombre_tipo = NOMBRES_CONSTRUCCION[self.tipo_construccion]
+                    self.mostrar_mensaje(f"{nombre_tipo} construido (-{costo} oro)")
                     self.modo_construccion = False
                 else:
                     self.mostrar_mensaje(motivo)
@@ -1128,7 +1134,7 @@ class Juego:
         if tecla_1 or tecla_2 or tecla_3:
             cuartel = self.cuartel_cercano_activo()
             if cuartel is None:
-                self.mostrar_mensaje("Acercate al cuartel para entrenar tropas")
+                self.mostrar_mensaje("Acercate a un cuartel para entrenar tropas")
             elif len(self.soldados) >= self.max_soldados:
                 self.mostrar_mensaje("Poblacion maxima de soldados alcanzada")
             else:
@@ -1152,21 +1158,20 @@ class Juego:
         if self.victoria_oleada_timer > 0:
             self.victoria_oleada_timer -= 1
 
-        # Tiendas: generan oro pasivo
-        for tienda in self.tiendas:
-            if tienda.destruido:
-                continue
-            tienda.temporizador += 1
-            if tienda.temporizador >= tienda.intervalo:
-                tienda.temporizador = 0
-                self.jugador.oro += tienda.produccion
+        # Ingreso pasivo de mercados y talleres
+        if self.tiempo_juego % FPS == 0:
+            ingreso = (sum(Mercado.INGRESO_POR_SEGUNDO for m in self.mercados if not m.destruido) +
+                       sum(Taller.INGRESO_POR_SEGUNDO for t in self.talleres if not t.destruido))
+            self.ingreso_pasivo = ingreso
+            if ingreso > 0:
+                self.jugador.oro += ingreso
 
         # Bases enemigas: generan tropas
         for base in self.bases_enemigas:
             if base.destruido:
                 continue
             base.temporizador_spawn += 1
-            intervalo = max(35, 150 - self.oleada * 8)
+            intervalo = max(70, 300 - self.oleada * 12)
             if base.temporizador_spawn >= intervalo:
                 base.temporizador_spawn = 0
                 tipo = random.choice(self.tipos_disponibles())
@@ -1245,7 +1250,8 @@ class Juego:
                 if accion == "melee":
                     objetivo_atacado = resultado[1]
                     objetivo_atacado.recibir_dano(en.dano)
-                    self.crear_particulas(en.x, en.y, NARANJA if isinstance(objetivo_atacado, Estructura) else ROJO, 8)
+                    self.crear_particulas(en.x, en.y,
+                                           NARANJA if isinstance(objetivo_atacado, Estructura) else ROJO, 8)
                 elif accion == "disparo":
                     _, dx, dy = resultado
                     self.proyectiles.append(
@@ -1327,20 +1333,6 @@ class Juego:
         bx, by = self.camara.aplicar(0, 0)
         pygame.draw.rect(superficie, (20, 20, 20), (bx, by, MUNDO_ANCHO, MUNDO_ALTO), 4)
 
-    def dibujar_etiquetas_sectores(self, superficie):
-        cx, cy = self.centro_poblado
-        etiquetas = [
-            ("Sector Civil", cx, cy - 430),
-            ("Sector Comercial", cx + 430, cy),
-            ("Sector Trabajo", cx - 430, cy),
-            ("Sector Militar", cx, cy + 380),
-        ]
-        for texto, wx, wy in etiquetas:
-            sx, sy = self.camara.aplicar(wx, wy)
-            if -120 <= sx <= ANCHO + 120 and -30 <= sy <= ALTO + 30:
-                t = fuente_mini.render(texto, True, BLANCO)
-                superficie.blit(t, (sx - t.get_width() // 2, sy))
-
     def dibujar_minimapa(self, superficie):
         mm_ancho, mm_alto = 170, 130
         mm_x, mm_y = ANCHO - mm_ancho - 15, 15
@@ -1352,7 +1344,7 @@ class Juego:
         superficie.blit(fondo, (mm_x, mm_y))
         pygame.draw.rect(superficie, BLANCO, (mm_x, mm_y, mm_ancho, mm_alto), 2)
 
-        for ed in self.edificios + self.cuarteles + self.tiendas + self.talleres:
+        for ed in self.edificios + self.cuarteles:
             color = GRIS if ed.destruido else VERDE
             px = mm_x + ed.x * escala_x
             py = mm_y + ed.y * escala_y
@@ -1369,6 +1361,12 @@ class Juego:
             px = mm_x + muro.x * escala_x
             py = mm_y + muro.y * escala_y
             pygame.draw.circle(superficie, color, (int(px), int(py)), 2)
+
+        for m in self.mercados + self.talleres:
+            color = GRIS if m.destruido else ORO_COLOR
+            px = mm_x + m.x * escala_x
+            py = mm_y + m.y * escala_y
+            pygame.draw.circle(superficie, color, (int(px), int(py)), 3)
 
         for base in self.bases_enemigas:
             color = GRIS if base.destruido else ROJO_OSCURO
@@ -1406,7 +1404,7 @@ class Juego:
         pygame.draw.rect(superficie, BLANCO, (15, 36, 180, 16), 1)
 
         vida_p, vida_p_max = self.vida_poblado()
-        texto2 = fuente_chica.render("Poblados (todas las bases)", True, BLANCO)
+        texto2 = fuente_chica.render("Poblados", True, BLANCO)
         superficie.blit(texto2, (15, 62))
         pygame.draw.rect(superficie, (40, 40, 40), (15, 83, 180, 16))
         prop2 = vida_p / vida_p_max if vida_p_max else 0
@@ -1416,6 +1414,9 @@ class Juego:
 
         texto_oro = fuente_media.render(f"Oro: {self.jugador.oro}", True, ORO_COLOR)
         superficie.blit(texto_oro, (15, 108))
+        if self.ingreso_pasivo > 0:
+            texto_ingreso = fuente_mini.render(f"+{self.ingreso_pasivo}/seg pasivo", True, GRIS_CLARO)
+            superficie.blit(texto_ingreso, (140, 114))
 
         texto_puntaje = fuente_media.render(f"Puntaje: {self.puntaje}", True, BLANCO)
         superficie.blit(texto_puntaje, (15, 138))
@@ -1432,16 +1433,14 @@ class Juego:
             f"Soldados: {len(self.soldados)}/{self.max_soldados}", True, GRIS_CLARO)
         superficie.blit(texto_soldados, (15, 222))
 
-        ayuda1 = fuente_mini.render("E reparar | U mejorar | T torre | G muro", True, GRIS_CLARO)
-        superficie.blit(ayuda1, (15, ALTO - 44))
-        ayuda2 = fuente_mini.render("C casa | V tienda | F taller | 1/2/3 tropas | P gestion", True, GRIS_CLARO)
-        superficie.blit(ayuda2, (15, ALTO - 24))
+        ayuda1 = fuente_mini.render("E reparar | U mejorar | T torre | G muro | C casa", True, GRIS_CLARO)
+        superficie.blit(ayuda1, (15, ALTO - 46))
+        ayuda2 = fuente_mini.render("M mercado | K taller | 1/2/3 soldados | P gestion", True, GRIS_CLARO)
+        superficie.blit(ayuda2, (15, ALTO - 26))
 
         if self.victoria_oleada_timer > 0 and self.oleada > 1:
             aviso = fuente_grande.render(f"OLEADA {self.oleada}", True, AMARILLO)
             superficie.blit(aviso, (ANCHO // 2 - aviso.get_width() // 2, 40))
-
-        self.dibujar_etiquetas_sectores(superficie)
 
         if not self.modo_construccion:
             objetivo = self.estructuras_reparables_cercanas()
@@ -1466,13 +1465,12 @@ class Juego:
                 linea = fuente_mini.render("1: Normal  2: Rapido  3: Tanque", True, BLANCO)
                 superficie.blit(linea, (sx - linea.get_width() // 2, sy - 92))
         else:
-            costo = self.costo_para(self.tipo_construccion)
-            etiquetas = {"torre": "TORRE", "muro": "MURO", "casa": "CASA",
-                         "tienda": "TIENDA", "taller": "TALLER"}
+            costo = self.costo_por_tipo(self.tipo_construccion)
+            etiqueta = NOMBRES_CONSTRUCCION[self.tipo_construccion]
+            sector_txt = SECTOR_REQUERIDO.get(self.tipo_construccion, "cualquiera")
             aviso_modo = fuente_chica.render(
-                f"Modo construccion ({etiquetas[self.tipo_construccion]}): "
-                f"clic para colocar (costo: {costo} oro)",
-                True, AMARILLO)
+                f"Modo construccion ({etiqueta}, sector {sector_txt}): clic para colocar "
+                f"(costo: {costo} oro)", True, AMARILLO)
             superficie.blit(aviso_modo, (ANCHO // 2 - aviso_modo.get_width() // 2, ALTO - 55))
 
         if self.mensaje_accion_timer > 0:
@@ -1485,7 +1483,7 @@ class Juego:
             self.dibujar_panel_gestion(superficie)
 
     def dibujar_panel_gestion(self, superficie):
-        ancho_panel, alto_panel = 360, 340
+        ancho_panel, alto_panel = 360, 330
         x0 = ANCHO // 2 - ancho_panel // 2
         y0 = ALTO // 2 - alto_panel // 2
         capa = pygame.Surface((ancho_panel, alto_panel), pygame.SRCALPHA)
@@ -1499,29 +1497,30 @@ class Juego:
         casas_vivas = sum(1 for e in self.edificios if not e.destruido)
         torres_vivas = sum(1 for t in self.torres if not t.destruido)
         muros_vivos = sum(1 for m in self.muros if not m.destruido)
-        tiendas_vivas = sum(1 for t in self.tiendas if not t.destruido)
+        mercados_vivos = sum(1 for m in self.mercados if not m.destruido)
         talleres_vivos = sum(1 for t in self.talleres if not t.destruido)
+        cuarteles_vivos = sum(1 for c in self.cuarteles if not c.destruido)
         bases_destruidas = sum(1 for b in self.bases_enemigas if b.destruido)
-        cuartel_estado = "En pie" if not self.cuarteles[0].destruido else "Destruido"
+        nombres_poblados = ", ".join(p["nombre"] for p in self.poblados)
 
         lineas = [
+            f"Poblados: {nombres_poblados}",
             f"Casas en pie: {casas_vivas}/{len(self.edificios)}",
-            f"Cuartel: {cuartel_estado}",
+            f"Cuarteles en pie: {cuarteles_vivos}/{len(self.cuarteles)}",
             f"Torres activas: {torres_vivas}/{len(self.torres)}",
             f"Muros en pie: {muros_vivos}/{len(self.muros)}",
-            f"Tiendas: {tiendas_vivas}/{len(self.tiendas)}  (+{2 * tiendas_vivas} oro/3s)",
-            f"Talleres: {talleres_vivos}/{len(self.talleres)}  "
-            f"(-{int(self.descuento_trabajo() * 100)}% costos)",
+            f"Mercados: {mercados_vivos}/{len(self.mercados)}   "
+            f"Talleres: {talleres_vivos}/{len(self.talleres)}",
             f"Soldados: {len(self.soldados)}/{self.max_soldados}",
             f"Bases enemigas destruidas: {bases_destruidas}/{len(self.bases_enemigas)}",
-            f"Oro: {self.jugador.oro}    Puntaje: {self.puntaje}",
+            f"Oro: {self.jugador.oro}  (+{self.ingreso_pasivo}/seg)   Puntaje: {self.puntaje}",
             f"Oleada actual: {self.oleada}",
         ]
         y = y0 + 55
         for linea in lineas:
             t = fuente_chica.render(linea, True, BLANCO)
             superficie.blit(t, (x0 + 16, y))
-            y += 26
+            y += 27
 
         cierre = fuente_mini.render("P para cerrar", True, GRIS_CLARO)
         superficie.blit(cierre, (x0 + ancho_panel // 2 - cierre.get_width() // 2, y0 + alto_panel - 24))
@@ -1531,6 +1530,7 @@ class Juego:
             return
         mx, my = pygame.mouse.get_pos()
         mundo_mx, mundo_my = mx + self.camara.x, my + self.camara.y
+        centro = self.poblado_mas_cercano(mundo_mx, mundo_my)["centro"]
         valido, _ = self.validar_colocacion_construccion(self.tipo_construccion, mundo_mx, mundo_my)
         color = (60, 220, 100, 90) if valido else (220, 60, 60, 90)
         capa = pygame.Surface((ANCHO, ALTO), pygame.SRCALPHA)
@@ -1538,13 +1538,23 @@ class Juego:
         pygame.draw.circle(capa, color, (mx, my), radio_preview)
         pygame.draw.circle(capa, (255, 255, 255, 160), (mx, my), radio_preview, 2)
         superficie.blit(capa, (0, 0))
-        if self.tipo_construccion in ("torre", "muro"):
-            for cx, cy in self.centros_defendibles:
-                scx, scy = self.camara.aplicar(cx, cy)
-                pygame.draw.circle(superficie, (255, 255, 255), (int(scx), int(scy)), self.radio_construccion, 1)
-        else:
-            cx, cy = self.camara.aplicar(*self.centro_poblado)
-            pygame.draw.circle(superficie, (255, 255, 255), (int(cx), int(cy)), self.radio_construccion, 1)
+
+        cx_s, cy_s = self.camara.aplicar(*centro)
+        pygame.draw.circle(superficie, (255, 255, 255), (int(cx_s), int(cy_s)), self.radio_construccion, 1)
+
+        if SECTOR_REQUERIDO.get(self.tipo_construccion) is not None:
+            for ang_grados in (-135, -45, 45, 135):
+                rad = math.radians(ang_grados)
+                ex = cx_s + math.cos(rad) * self.radio_construccion
+                ey = cy_s + math.sin(rad) * self.radio_construccion
+                pygame.draw.line(superficie, (255, 255, 255), (int(cx_s), int(cy_s)), (int(ex), int(ey)), 1)
+            etiquetas = [(-90, "Militar"), (0, "Comercial"), (90, "Civil"), (180, "Trabajo")]
+            for ang_grados, nombre in etiquetas:
+                rad = math.radians(ang_grados)
+                lx = cx_s + math.cos(rad) * self.radio_construccion * 0.55
+                ly = cy_s + math.sin(rad) * self.radio_construccion * 0.55
+                texto = fuente_mini.render(nombre, True, SECTOR_COLOR[nombre])
+                superficie.blit(texto, (lx - texto.get_width() // 2, ly - texto.get_height() // 2))
 
     def dibujar(self, superficie):
         self.dibujar_suelo(superficie)
@@ -1555,10 +1565,10 @@ class Juego:
             ed.dibujar(superficie, self.camara)
         for cuartel in self.cuarteles:
             cuartel.dibujar(superficie, self.camara)
-        for tienda in self.tiendas:
-            tienda.dibujar(superficie, self.camara)
-        for taller in self.talleres:
-            taller.dibujar(superficie, self.camara)
+        for m in self.mercados:
+            m.dibujar(superficie, self.camara)
+        for t in self.talleres:
+            t.dibujar(superficie, self.camara)
         for muro in self.muros:
             muro.dibujar(superficie, self.camara)
         for torre in self.torres:
@@ -1586,7 +1596,7 @@ class Juego:
                 titulo = "¡VICTORIA! BASES ENEMIGAS DESTRUIDAS"
                 color_titulo = VERDE
             elif self.poblado_destruido():
-                titulo = "¡TODOS TUS POBLADOS FUERON DESTRUIDOS!"
+                titulo = "¡TUS POBLADOS FUERON DESTRUIDOS!"
                 color_titulo = ROJO
             else:
                 titulo = "HAS CAIDO"
@@ -1613,32 +1623,33 @@ def dibujar_menu(superficie, fase):
                 pygame.draw.rect(superficie, (22, 36, 26), (x, y, tam_celda, tam_celda))
 
     titulo = fuente_titulo.render("DEFENSA DE BASE", True, AMARILLO)
-    subtitulo = fuente_media.render("Mundo Abierto - Varias Bases", True, BLANCO)
-    superficie.blit(titulo, (ANCHO // 2 - titulo.get_width() // 2, 45))
-    superficie.blit(subtitulo, (ANCHO // 2 - subtitulo.get_width() // 2, 102))
+    subtitulo = fuente_media.render("Mundo Abierto", True, BLANCO)
+    superficie.blit(titulo, (ANCHO // 2 - titulo.get_width() // 2, 40))
+    superficie.blit(subtitulo, (ANCHO // 2 - subtitulo.get_width() // 2, 96))
 
     lineas = [
         "Proteje tus poblados de las bases enemigas del mapa",
         "",
-        "WASD / Flechas: moverte      Mouse: apuntar      Clic/ESPACIO: disparar",
+        "WASD/Flechas: moverte   Mouse: apuntar   Clic/ESPACIO: disparar",
         "E: reparar   U: mejorar casa",
-        "T: torre (militar)   G: muro (militar)",
-        "C: casa (sector civil)   V: tienda (sector comercial)   F: taller (sector trabajo)",
-        "1/2/3: entrenar soldados en el cuartel   P: panel de gestion",
+        "T: torre (Militar)   G: muro   C: casa (Civil)",
+        "M: mercado (Comercial)   K: taller (Trabajo)",
+        "1/2/3: entrenar soldados en un cuartel",
+        "P: panel de gestion del poblado",
     ]
-    y = 178
+    y = 165
     for i, linea in enumerate(lineas):
         color = BLANCO if i == 0 else GRIS_CLARO
         texto = fuente_chica.render(linea, True, color)
         superficie.blit(texto, (ANCHO // 2 - texto.get_width() // 2, y))
-        y += 27
+        y += 28
 
     if (fase // 30) % 2 == 0:
         cta = fuente_media.render("Presiona ENTER o hace clic para jugar", True, VERDE)
-        superficie.blit(cta, (ANCHO // 2 - cta.get_width() // 2, ALTO - 60))
+        superficie.blit(cta, (ANCHO // 2 - cta.get_width() // 2, ALTO - 66))
 
     salir = fuente_chica.render("ESC para salir", True, GRIS)
-    superficie.blit(salir, (ANCHO // 2 - salir.get_width() // 2, ALTO - 28))
+    superficie.blit(salir, (ANCHO // 2 - salir.get_width() // 2, ALTO - 32))
 
 
 # ----------------------------------------------------------------------
@@ -1653,7 +1664,7 @@ def main():
     while ejecutando:
         mouse_click = False
         tecla_e = tecla_u = tecla_t = tecla_g = False
-        tecla_c = tecla_v = tecla_f = False
+        tecla_c = tecla_m = tecla_k = False
         tecla_1 = tecla_2 = tecla_3 = tecla_p = False
         iniciar = False
 
@@ -1678,10 +1689,10 @@ def main():
                         tecla_g = True
                     elif evento.key == pygame.K_c:
                         tecla_c = True
-                    elif evento.key == pygame.K_v:
-                        tecla_v = True
-                    elif evento.key == pygame.K_f:
-                        tecla_f = True
+                    elif evento.key == pygame.K_m:
+                        tecla_m = True
+                    elif evento.key == pygame.K_k:
+                        tecla_k = True
                     elif evento.key == pygame.K_1:
                         tecla_1 = True
                     elif evento.key == pygame.K_2:
@@ -1705,7 +1716,7 @@ def main():
         else:
             teclas = pygame.key.get_pressed()
             juego.actualizar(teclas, mouse_click, tecla_e, tecla_u, tecla_t, tecla_g,
-                              tecla_c, tecla_v, tecla_f, tecla_1, tecla_2, tecla_3, tecla_p)
+                              tecla_c, tecla_m, tecla_k, tecla_1, tecla_2, tecla_3, tecla_p)
             juego.dibujar(pantalla)
 
         pygame.display.flip()
